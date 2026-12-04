@@ -13,7 +13,6 @@ using System.Threading.Tasks;
 using Kitpymes.Core.Mediator.Abstractions;
 using Kitpymes.Core.Results;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Envoltorio de una notificación concreta: sus manejadores uno detrás de otro, en orden de registro, parando en el
@@ -24,7 +23,7 @@ internal sealed class NotificationWrapper<TNotification> : NotificationWrapper
     where TNotification : INotification
 {
     /// <inheritdoc/>
-    public override async Task<Result> PublishAsync(INotification notification, IServiceProvider services, ILogger logger, CancellationToken cancellationToken)
+    public override async Task<Result> PublishAsync(INotification notification, IServiceProvider services, UnexpectedLog log, CancellationToken cancellationToken)
     {
         var typed = (TNotification)notification;
 
@@ -48,7 +47,7 @@ internal sealed class NotificationWrapper<TNotification> : NotificationWrapper
             catch (Exception exception)
 #pragma warning restore CA1031
             {
-                return Pipeline.Unexpected<Result>(logger, exception, typeof(TNotification), handler.GetType());
+                return Pipeline.Unexpected<Result>(log, exception, typeof(TNotification), handler.GetType());
             }
 
             if (result.IsFailure)

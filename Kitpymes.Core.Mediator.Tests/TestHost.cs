@@ -31,6 +31,14 @@ namespace Kitpymes.Core.Mediator.Tests
 
             return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = false });
         }
+
+        /// <summary>Con el registro entero de la excepción, para comprobar qué excepción capturó la tubería.</summary>
+        public static ServiceProvider BuildWithFullLog(Action<IServiceCollection>? configure = null)
+            => Build(services =>
+            {
+                services.AddSingleton<IUnexpectedExceptionLogger, FullUnexpectedExceptionLogger>();
+                configure?.Invoke(services);
+            });
     }
 
     internal sealed record LogEntry(LogLevel Level, string Message, Exception? Exception);
