@@ -51,7 +51,8 @@ public static class MediatorServiceCollectionExtensions
     /// </summary>
     /// <remarks>
     /// Registra <see cref="ISender"/> e <see cref="IPublisher"/> con ámbito (scoped) y, en cada ensamblado, los manejadores
-    /// de comandos, consultas y notificaciones (transient). Llamarlo dos veces no duplica nada. La comprobación de
+    /// de comandos, consultas y notificaciones (transient), y <see cref="IUnexpectedExceptionLogger"/> si no hay otro
+    /// (tipo y lugar de la excepción, sin el mensaje). Llamarlo dos veces no duplica nada. La comprobación de
     /// validación y la de arranque quedan activas si cualquiera de las llamadas las pide. Los comportamientos los
     /// registra quien lo usa: <c>services.AddTransient(typeof(IPipelineBehavior&lt;,&gt;), typeof(MiComportamiento&lt;,&gt;))</c>.
     /// </remarks>
@@ -88,6 +89,7 @@ public static class MediatorServiceCollectionExtensions
             }
         }
 
+        services.TryAddSingleton<IUnexpectedExceptionLogger, TypeAndLocationUnexpectedExceptionLogger>();
         services.TryAddScoped<Internal.Mediator>();
         services.TryAddScoped<ISender>(x => x.GetRequiredService<Internal.Mediator>());
         services.TryAddScoped<IPublisher>(x => x.GetRequiredService<Internal.Mediator>());

@@ -113,7 +113,7 @@ namespace Kitpymes.Core.Mediator.Tests
         [DataRow(Behavior.NullResult, "resultado nulo")]
         public async Task SendAsync_Passing_HandlerThatReturnsNull_Returns_LogWithRequestType(Behavior behavior, string expected)
         {
-            using var provider = TestHost.Build();
+            using var provider = TestHost.BuildWithFullLog();
             using var scope = provider.CreateScope();
 
             _ = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(behavior));
@@ -126,7 +126,7 @@ namespace Kitpymes.Core.Mediator.Tests
         [TestMethod]
         public async Task SendAsync_Passing_HandlerThatThrows_Returns_LogWithTypeAndExceptionButNotContent()
         {
-            using var provider = TestHost.Build();
+            using var provider = TestHost.BuildWithFullLog();
             using var scope = provider.CreateScope();
 
             _ = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.Throw, "contraseña-secreta"));
@@ -266,7 +266,7 @@ namespace Kitpymes.Core.Mediator.Tests
         [TestMethod]
         public async Task SendAsync_Passing_HandlerThatThrowsBeforeTask_Returns_LogWithThatException()
         {
-            using var provider = TestHost.Build();
+            using var provider = TestHost.BuildWithFullLog();
             using var scope = provider.CreateScope();
 
             var actual = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.ThrowBeforeTask));
@@ -279,7 +279,7 @@ namespace Kitpymes.Core.Mediator.Tests
         [TestMethod]
         public async Task SendAsync_Passing_CommandWithoutHandlerRegistered_Returns_LogWithResolutionError()
         {
-            using var provider = TestHost.Build(services => services.RemoveAll<ICommandHandler<DoCommand, Result>>());
+            using var provider = TestHost.BuildWithFullLog(services => services.RemoveAll<ICommandHandler<DoCommand, Result>>());
             using var scope = provider.CreateScope();
 
             _ = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.Ok));
@@ -291,7 +291,7 @@ namespace Kitpymes.Core.Mediator.Tests
         [TestMethod]
         public async Task SendAsync_Passing_QueryWithoutHandlerRegistered_Returns_LogWithResolutionError()
         {
-            using var provider = TestHost.Build(services => services.RemoveAll<IQueryHandler<GetNumberQuery, Result<int>>>());
+            using var provider = TestHost.BuildWithFullLog(services => services.RemoveAll<IQueryHandler<GetNumberQuery, Result<int>>>());
             using var scope = provider.CreateScope();
 
             var actual = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new GetNumberQuery(1));

@@ -10,7 +10,8 @@ Depende de [Kitpymes.Core.Results](https://github.com/kitpymes/kitpymes-core-res
 ## Lo esencial
 
 - **Comandos y consultas son tipos distintos** (`ICommand<TResult>`, `IQuery<TResult>`). Así un comportamiento puede aplicarse sólo a comandos, como la transacción, y el compilador impide confundirlos.
-- **Siempre se devuelve un `Result`** (salvo una petición nula, que lanza `ArgumentNullException` porque es un error de programación). Lo inesperado (una excepción de un manejador o de un comportamiento, una tarea o un resultado nulos) lo captura el mediador. Lo registra con `ILogger` con el **tipo** de la petición y la excepción completa, nunca con el contenido de la petición, y lo devuelve como `Result` de error `Core.Unexpected`.
+- **Siempre se devuelve un `Result`** (salvo una petición nula, que lanza `ArgumentNullException` porque es un error de programación). Lo inesperado (una excepción de un manejador o de un comportamiento, una tarea o un resultado nulos) lo captura el mediador. Lo registra con `ILogger` con el **tipo** de la petición, el tipo de la excepción y de sus causas y el lugar donde se lanzó, **sin el mensaje de la excepción** ni el contenido de la petición, y lo devuelve como `Result` de error `Core.Unexpected`.
+  - **Qué se registra lo decide la aplicación:** se registra otra `IUnexpectedExceptionLogger` en el contenedor, antes o después de `LoadMediator`. `FullUnexpectedExceptionLogger` registra la excepción entera (lo de la 1.0.1): `services.AddSingleton<IUnexpectedExceptionLogger, FullUnexpectedExceptionLogger>()`. Si el registro propio lanza, quien llama recibe igualmente su `Result`.
   - **Excepción:** si quien llama cancela su `CancellationToken`, la `OperationCanceledException` se relanza, porque nadie espera respuesta.
 - **Se comprueba la configuración antes de desplegar.** `MediatorVerifier.VerifyAsync` se ejecuta al arrancar el host (la aplicación no arranca si falla) y se usa en los tests de arquitectura:
   - todo comando y consulta tiene exactamente un manejador;
@@ -83,7 +84,7 @@ Assert.IsTrue(result.IsSuccess, result.Error?.Message); // una línea por proble
 
 - **Trimming / NativeAOT:** no es compatible. Busca manejadores por reflexión y crea tipos genéricos en ejecución, y `LoadMediator` lo declara con `[RequiresUnreferencedCode]` y `[RequiresDynamicCode]`.
 - **ASP.NET Core:** ni el mediador ni sus dependencias lo usan ni lo traen. Abstractions sólo depende de Kitpymes.Core.Results 1.2.0, que no trae ASP.NET Core ni Kitpymes.Core.Shared. La pipeline lo comprueba restaurando un proyecto que sólo referencia los paquetes.
-- **Datos en el log:** el mediador no registra la petición, pero el mensaje de algunas excepciones puede llevar valores. Por ejemplo, EF Core con `EnableSensitiveDataLogging`, que no se activa fuera de desarrollo.
+- **Datos en el log:** por defecto, el mediador no registra la petición ni el mensaje de la excepción, que puede llevar valores (el de SQL Server trae el valor repetido de un índice único). Con `FullUnexpectedExceptionLogger` o un registro propio, eso pasa a ser cosa de la aplicación.
 
 ## 📄 Licencia
 

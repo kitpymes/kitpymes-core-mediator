@@ -26,7 +26,7 @@ internal sealed class Mediator : ISender, IPublisher
     private static readonly ConcurrentDictionary<Type, NotificationWrapper> NotificationWrappers = new ();
 
     private readonly IServiceProvider _services;
-    private readonly ILogger _logger;
+    private readonly UnexpectedLog _log;
 
     /// <summary>
     /// Inicializa una nueva instancia de la clase <see cref="Mediator"/>.
@@ -35,7 +35,9 @@ internal sealed class Mediator : ISender, IPublisher
     public Mediator(IServiceProvider services)
     {
         _services = services;
-        _logger = (ILogger?)services.GetService<ILogger<Mediator>>() ?? NullLogger.Instance;
+        _log = new UnexpectedLog(
+            (ILogger?)services.GetService<ILogger<Mediator>>() ?? NullLogger.Instance,
+            services.GetService<IUnexpectedExceptionLogger>());
     }
 
     /// <inheritdoc/>
@@ -62,7 +64,7 @@ internal sealed class Mediator : ISender, IPublisher
             error = exception;
         }
 
-        return Pipeline.CompleteAsync(task, error, type, _logger, cancellationToken);
+        return Pipeline.CompleteAsync(task, error, type, _log, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -89,7 +91,7 @@ internal sealed class Mediator : ISender, IPublisher
             error = exception;
         }
 
-        return Pipeline.CompleteAsync(task, error, type, _logger, cancellationToken);
+        return Pipeline.CompleteAsync(task, error, type, _log, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -106,7 +108,7 @@ internal sealed class Mediator : ISender, IPublisher
         {
             task = NotificationWrappers
                 .GetOrAdd(type, static t => Create<NotificationWrapper>(typeof(NotificationWrapper<>).MakeGenericType(t)))
-                .PublishAsync(notification, _services, _logger, cancellationToken);
+                .PublishAsync(notification, _services, _log, cancellationToken);
         }
 #pragma warning disable CA1031 // Se relanza dentro de Pipeline.CompleteAsync, con la captura común.
         catch (Exception exception)
@@ -115,7 +117,7 @@ internal sealed class Mediator : ISender, IPublisher
             error = exception;
         }
 
-        return Pipeline.CompleteAsync(task, error, type, _logger, cancellationToken);
+        return Pipeline.CompleteAsync(task, error, type, _log, cancellationToken);
     }
 
     private static T Create<T>(Type type)

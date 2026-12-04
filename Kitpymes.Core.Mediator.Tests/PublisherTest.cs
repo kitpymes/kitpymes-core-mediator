@@ -70,7 +70,7 @@ namespace Kitpymes.Core.Mediator.Tests
         [DataRow("nulo-en-C", "resultado nulo")]
         public async Task PublishAsync_Passing_HandlerThatReturnsNull_Returns_LogWithHandlerType(string name, string expected)
         {
-            using var provider = TestHost.Build();
+            using var provider = TestHost.BuildWithFullLog();
             using var scope = provider.CreateScope();
 
             var actual = await scope.ServiceProvider.GetRequiredService<IPublisher>().PublishAsync(new SomethingHappened(name));

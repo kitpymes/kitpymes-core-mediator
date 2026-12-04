@@ -14,7 +14,6 @@ using System.Threading.Tasks;
 using Kitpymes.Core.Mediator.Abstractions;
 using Kitpymes.Core.Results;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Envoltorio sin tipo de notificación: se crea una vez por tipo y se guarda en caché.
@@ -26,8 +25,8 @@ internal abstract class NotificationWrapper
     /// </summary>
     /// <param name="notification">Notificación.</param>
     /// <param name="services">Proveedor del ámbito actual.</param>
-    /// <param name="logger">Log.</param>
+    /// <param name="log">Log de lo inesperado.</param>
     /// <param name="cancellationToken">Cancelación.</param>
     /// <returns>Resultado.</returns>
-    public abstract Task<Result> PublishAsync(INotification notification, IServiceProvider services, ILogger logger, CancellationToken cancellationToken);
+    public abstract Task<Result> PublishAsync(INotification notification, IServiceProvider services, UnexpectedLog log, CancellationToken cancellationToken);
 }

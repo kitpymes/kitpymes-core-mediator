@@ -1,3 +1,12 @@
+# v.1.1.0
+- CAMBIO DE COMPORTAMIENTO: lo inesperado que captura el mediador ya no se registra con la excepción entera. Por defecto se registra el tipo de la petición, el tipo de la excepción y de sus causas (hasta 8) y el lugar donde se lanzó, sin ningún mensaje: el de una excepción puede llevar datos (con EF Core, el de SQL Server trae el valor repetido de un índice único). La excepción no se pasa al ILogger, porque los sinks escriben su mensaje.
+- El lugar es el primer método que no es de .NET (System, Microsoft) ni del mediador, buscando desde la causa más interna; si no hay ninguno, el primero de la traza; si la excepción no se llegó a lanzar, "lugar desconocido". En un método async se da el nombre del método, no el de la clase que genera el compilador.
+- Nuevo: IUnexpectedExceptionLogger decide qué se registra. LoadMediator registra TypeAndLocationUnexpectedExceptionLogger si no hay otra; la aplicación pone la suya en el contenedor, antes o después de LoadMediator. Si la suya lanza, quien llama recibe igualmente su Result.
+- Nuevo: FullUnexpectedExceptionLogger registra la excepción entera, como la 1.0.1. Para volver a lo de antes: services.AddSingleton<IUnexpectedExceptionLogger, FullUnexpectedExceptionLogger>().
+- Versión menor y no parche: registrar la excepción entera no era un fallo (estaba documentado), y cambia lo que llega al log.
+- Kitpymes.Core.Mediator.Abstractions no cambia; sube de versión con el otro paquete.
+- El paquete se compara al empaquetar con la API pública de la 1.0.1.
+
 # v.1.0.1
 - Envío y publicación con menos memoria y menos trabajo por llamada, sin cambiar la API: sin lambda por llamada y, si la tarea ya ha terminado bien, se devuelve esa misma tarea (la del manejador al enviar sin comportamientos; la del envoltorio al publicar) en vez de crear otra.
 - Memoria por llamada, medida con el benchmark de la pipeline: enviar sin comportamientos, 160 B en vez de 344 B; con dos comportamientos, 520 B en vez de 704 B; publicar, 256 B en vez de 440 B. El tiempo depende mucho de la máquina y no se da.
