@@ -139,6 +139,27 @@ namespace Kitpymes.Core.Mediator.Tests
         }
 
         [TestMethod]
+        public async Task SendAsync_Passing_HandlerThatThrowsWithData_Returns_LogWithTypesAndPlaceButNotMessage()
+        {
+            using var provider = TestHost.Build();
+            using var scope = provider.CreateScope();
+
+            _ = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.ThrowWithData, "correo@repetido.es"));
+
+            var entry = provider.GetRequiredService<TestLog>().Entries.Single(x => x.Level == LogLevel.Error);
+
+            // Primero el fallo: la excepción no va al log (los sinks escriben su mensaje) y el texto no lleva el dato.
+            Assert.IsNull(entry.Exception);
+            Assert.IsFalse(entry.Message.Contains("correo@repetido.es", StringComparison.Ordinal));
+
+            // Lo que sí: la petición, el tipo de la excepción y de su causa, y dónde se lanzó.
+            StringAssert.Contains(entry.Message, typeof(DoCommand).FullName);
+            StringAssert.Contains(entry.Message, typeof(InvalidOperationException).FullName);
+            StringAssert.Contains(entry.Message, typeof(FormatException).FullName);
+            StringAssert.Contains(entry.Message, typeof(DoCommandHandler).FullName + ".ThrowWithDataAsync");
+        }
+
+        [TestMethod]
         public async Task SendAsync_Passing_CancelledToken_Throws_OperationCanceledException()
         {
             using var provider = TestHost.Build();
