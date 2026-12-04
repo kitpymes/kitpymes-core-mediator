@@ -2,12 +2,16 @@ using Kitpymes.Core.Mediator.Abstractions;
 using Kitpymes.Core.Mediator.Extensions;
 using Kitpymes.Core.Mediator.Tests.Ok;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Kitpymes.Core.Results;
 using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 namespace Kitpymes.Core.Mediator.Tests
@@ -121,6 +125,47 @@ namespace Kitpymes.Core.Mediator.Tests
         }
 
         [TestMethod]
+        public async Task SendAsync_Passing_NoHandlerRegistered_Returns_LogWithoutException()
+        {
+            using var provider = TestHost.Build(services => services.RemoveAll<ICommandHandler<DoCommand, Result>>());
+            using var scope = provider.CreateScope();
+
+            _ = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.Ok));
+
+            var entry = provider.GetRequiredService<TestLog>().Entries.Single(x => x.Level == LogLevel.Error);
+            Assert.IsNull(entry.Exception);
+            StringAssert.Contains(entry.Message, typeof(InvalidOperationException).FullName + " en ");
+        }
+
+        [TestMethod]
+        public async Task SendAsync_Passing_LoggerRegistrationRemoved_Returns_DefaultLog()
+        {
+            using var provider = TestHost.Build(services => services.RemoveAll<IUnexpectedExceptionLogger>());
+            using var scope = provider.CreateScope();
+
+            _ = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.ThrowWithData, "dato"));
+
+            var entry = provider.GetRequiredService<TestLog>().Entries.Single(x => x.Level == LogLevel.Error);
+            Assert.IsNull(entry.Exception);
+            StringAssert.Contains(entry.Message, typeof(DoCommandHandler).FullName + ".ThrowWithDataAsync");
+        }
+
+        [TestMethod]
+        public async Task SendAsync_Passing_OwnLoggerThatCannotBeCreated_Returns_UnexpectedErrorAndDefaultLog()
+        {
+            using var provider = TestHost.Build(services => services.AddSingleton<IUnexpectedExceptionLogger>(_ => throw new InvalidOperationException("no se puede crear")));
+            using var scope = provider.CreateScope();
+
+            // El mediador se crea igual: el registro propio se resuelve al registrar, no antes.
+            var actual = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.Throw));
+
+            Assert.AreEqual(MediatorErrors.Unexpected, actual.Error!.Code);
+            var entry = provider.GetRequiredService<TestLog>().Entries.Single(x => x.Level == LogLevel.Error);
+            Assert.IsNull(entry.Exception);
+            StringAssert.Contains(entry.Message, typeof(DoCommand).FullName);
+        }
+
+        [TestMethod]
         public void LoadMediator_Passing_NothingElse_Returns_TypeAndLocationLogger()
         {
             var services = new ServiceCollection();
@@ -146,11 +191,11 @@ namespace Kitpymes.Core.Mediator.Tests
         }
 
         [TestMethod]
-        public void Log_Passing_CauseThrownInOwnCodeAndWrapperFromFramework_Returns_PlaceOfTheCause()
+        public void Log_Passing_CauseAndWrapperThrownInOwnCode_Returns_PlaceOfTheCause()
         {
             var (log, logger) = Logger();
 
-            new TypeAndLocationUnexpectedExceptionLogger().Log(logger, WrapInFramework(), typeof(DoCommand), null);
+            new TypeAndLocationUnexpectedExceptionLogger().Log(logger, Wrap(), typeof(DoCommand), null);
 
             var message = log.Entries.Single().Message;
             StringAssert.Contains(message, $"{typeof(InvalidOperationException).FullName}, causada por {typeof(FormatException).FullName}");
@@ -165,16 +210,38 @@ namespace Kitpymes.Core.Mediator.Tests
             new TypeAndLocationUnexpectedExceptionLogger().Log(logger, new InvalidOperationException("dato"), typeof(DoCommand), null);
 
             Assert.AreEqual(
-                $"Error inesperado al ejecutar {typeof(DoCommand).FullName}: {typeof(InvalidOperationException).FullName} en {TypeAndLocationUnexpectedExceptionLogger.UnknownLocation}.",
+                $"Error inesperado al ejecutar {typeof(DoCommand).FullName}: {typeof(InvalidOperationException).FullName} en lugar desconocido.",
                 log.Entries.Single().Message);
         }
 
         [TestMethod]
-        public void Log_Passing_LongChain_Returns_OnlyMaxDepthTypes()
+        public void Log_Passing_LongChain_Returns_OuterAndInnerTypes()
         {
             var (log, logger) = Logger();
             Exception exception = new FormatException("la más interna");
-            for (var i = 0; i < TypeAndLocationUnexpectedExceptionLogger.MaxDepth + 2; i++)
+            exception = new ArgumentException("la segunda", exception);
+            for (var i = 0; i < 10; i++)
+            {
+                exception = new InvalidOperationException("capa", exception);
+            }
+
+            new TypeAndLocationUnexpectedExceptionLogger().Log(logger, exception, typeof(DoCommand), null);
+
+            // 12 tipos: se escriben los 4 de fuera, "…" y los 4 de dentro, con la causa más interna al final.
+            var message = log.Entries.Single().Message;
+            var types = message.Substring(message.IndexOf(": ", StringComparison.Ordinal) + 2).Split(", causada por ");
+            Assert.AreEqual(9, types.Length);
+            Assert.AreEqual("…", types[4]);
+            Assert.AreEqual(typeof(ArgumentException).FullName, types[7]);
+            StringAssert.StartsWith(types[8], typeof(FormatException).FullName + " en ");
+        }
+
+        [TestMethod]
+        public void Log_Passing_ChainOfEightTypes_Returns_AllOfThem()
+        {
+            var (log, logger) = Logger();
+            Exception exception = new FormatException("la más interna");
+            for (var i = 0; i < 7; i++)
             {
                 exception = new InvalidOperationException("capa", exception);
             }
@@ -182,8 +249,22 @@ namespace Kitpymes.Core.Mediator.Tests
             new TypeAndLocationUnexpectedExceptionLogger().Log(logger, exception, typeof(DoCommand), null);
 
             var message = log.Entries.Single().Message;
-            Assert.AreEqual(TypeAndLocationUnexpectedExceptionLogger.MaxDepth - 1, message.Split(", causada por ").Length - 1);
-            Assert.IsFalse(message.Contains(typeof(FormatException).FullName!, StringComparison.Ordinal));
+            Assert.AreEqual(7, message.Split(", causada por ").Length - 1);
+            Assert.IsFalse(message.Contains("…", StringComparison.Ordinal));
+        }
+
+        [TestMethod]
+        public void Log_Passing_CyclicChain_Returns_WithoutHanging()
+        {
+            var (log, logger) = Logger();
+            // Una excepción que es su propia causa: la cadena no se acaba nunca. Sólo se puede hacer por reflexión.
+            var exception = new InvalidOperationException("cíclica");
+            typeof(Exception).GetField("_innerException", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(exception, exception);
+            Assert.AreSame(exception, exception.InnerException);
+
+            new TypeAndLocationUnexpectedExceptionLogger().Log(logger, exception, typeof(DoCommand), null);
+
+            StringAssert.Contains(log.Entries.Single().Message, "…");
         }
 
         [TestMethod]
@@ -240,6 +321,7 @@ namespace Kitpymes.Core.Mediator.Tests
             return (log, log.CreateLogger("pruebas"));
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static Exception ParseSomething()
         {
             try
@@ -253,8 +335,9 @@ namespace Kitpymes.Core.Mediator.Tests
             }
         }
 
-        // La de fuera la lanza .NET (un delegado de System), con la nuestra como causa.
-        private static Exception WrapInFramework()
+        // La de fuera la lanza otro método propio (una lambda que ejecuta Lazy), con la de ParseSomething como causa:
+        // se busca primero en la causa.
+        private static Exception Wrap()
         {
             var cause = ParseSomething();
             try

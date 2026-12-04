@@ -18,17 +18,21 @@ internal sealed class UnexpectedLog
     private static readonly IUnexpectedExceptionLogger Default = new TypeAndLocationUnexpectedExceptionLogger();
 
     private readonly ILogger _logger;
-    private readonly IUnexpectedExceptionLogger _unexpected;
+    private readonly IServiceProvider _services;
 
     /// <summary>
     /// Inicializa una nueva instancia de la clase <see cref="UnexpectedLog"/>.
     /// </summary>
+    /// <remarks>
+    /// <see cref="IUnexpectedExceptionLogger"/> se resuelve al registrar, no al crear el mediador: si el de la aplicación
+    /// no se puede crear, el mediador funciona igual y se usa el de por defecto.
+    /// </remarks>
     /// <param name="logger">Log del mediador.</param>
-    /// <param name="unexpected">Lo que decide qué se registra; sin él, tipo y lugar.</param>
-    public UnexpectedLog(ILogger logger, IUnexpectedExceptionLogger? unexpected)
+    /// <param name="services">Proveedor del ámbito actual.</param>
+    public UnexpectedLog(ILogger logger, IServiceProvider services)
     {
         _logger = logger;
-        _unexpected = unexpected ?? Default;
+        _services = services;
     }
 
     /// <summary>
@@ -41,13 +45,27 @@ internal sealed class UnexpectedLog
     {
         try
         {
-            _unexpected.Log(_logger, exception, requestType, handlerType);
+            Resolve().Log(_logger, exception, requestType, handlerType);
         }
 #pragma warning disable CA1031 // Si el propio log falla, quien llama tiene que recibir igualmente su Result.
         catch (Exception)
 #pragma warning restore CA1031
         {
             // Nada más que hacer: no hay dónde registrarlo.
+        }
+    }
+
+    private IUnexpectedExceptionLogger Resolve()
+    {
+        try
+        {
+            return (IUnexpectedExceptionLogger?)_services.GetService(typeof(IUnexpectedExceptionLogger)) ?? Default;
+        }
+#pragma warning disable CA1031 // El de la aplicación no se puede crear: se registra igual, con el de por defecto.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return Default;
         }
     }
 }
