@@ -135,6 +135,9 @@ namespace Kitpymes.Core.Mediator.Tests
             var entry = provider.GetRequiredService<TestLog>().Entries.Single(x => x.Level == LogLevel.Error);
             Assert.IsNull(entry.Exception);
             StringAssert.Contains(entry.Message, typeof(InvalidOperationException).FullName + " en ");
+
+            // Lanza el contenedor, llamado desde el mediador: el mediador no cuenta y el lugar es el del contenedor.
+            StringAssert.Contains(entry.Message, " en Microsoft.Extensions.DependencyInjection.");
         }
 
         [TestMethod]
