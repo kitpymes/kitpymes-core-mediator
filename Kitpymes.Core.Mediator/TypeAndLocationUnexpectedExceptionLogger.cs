@@ -19,20 +19,16 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 /// <remarks>
 /// La excepción no se pasa al log: los sinks escriben su mensaje y su traza. El lugar es el primer método que no es de
-/// .NET (<c>System</c>, <c>Microsoft</c>) ni del mediador, buscando desde la causa más interna hacia fuera; si no hay
-/// ninguno, el primer método de la traza.
+/// .NET (<c>System</c>, <c>Microsoft</c>), del mediador ni de Kitpymes.Core.Results, buscando desde la causa más interna
+/// hacia fuera; si no hay ninguno, el primer método de la causa más interna que tiene traza. Las librerías de terceros
+/// cuentan como código propio. De una <see cref="AggregateException"/> sólo se sigue la primera causa.
 /// </remarks>
 public sealed class TypeAndLocationUnexpectedExceptionLogger : IUnexpectedExceptionLogger
 {
-    /// <summary>
-    /// Causas que se recorren como mucho.
-    /// </summary>
-    public const int MaxDepth = 8;
-
-    /// <summary>
-    /// Lo que se escribe cuando ninguna excepción de la cadena tiene traza (no se llegó a lanzar).
-    /// </summary>
-    public const string UnknownLocation = "lugar desconocido";
+    // Causas que se recorren como mucho (también corta una cadena cíclica) y tipos que se escriben.
+    private const int MaxChain = 64;
+    private const int MaxTypes = 8;
+    private const string UnknownLocation = "lugar desconocido";
 
     /// <inheritdoc/>
     public void Log(ILogger logger, Exception exception, Type requestType, Type? handlerType)
@@ -42,8 +38,8 @@ public sealed class TypeAndLocationUnexpectedExceptionLogger : IUnexpectedExcept
         ArgumentNullException.ThrowIfNull(requestType);
 
         var chain = Chain(exception);
-        var types = string.Join(", causada por ", chain.Select(x => x.GetType().FullName));
-        var location = Location(chain);
+        var types = Types(chain);
+        var location = SafeLocation(chain);
 
         if (handlerType is null)
         {
@@ -59,12 +55,40 @@ public sealed class TypeAndLocationUnexpectedExceptionLogger : IUnexpectedExcept
     {
         var chain = new List<Exception>();
 
-        for (var current = exception; current is not null && chain.Count < MaxDepth; current = current.InnerException)
+        for (var current = exception; current is not null && chain.Count < MaxChain; current = current.InnerException)
         {
             chain.Add(current);
         }
 
         return chain;
+    }
+
+    // Con muchas causas, las de fuera y las de dentro: la más interna es la que suele decir qué pasó.
+    private static string Types(List<Exception> chain)
+    {
+        var names = chain.Select(x => x.GetType().FullName ?? x.GetType().Name).ToList();
+
+        if (names.Count > MaxTypes)
+        {
+            var half = MaxTypes / 2;
+            names = names.Take(half).Append("…").Concat(names.Skip(names.Count - half)).ToList();
+        }
+
+        return string.Join(", causada por ", names);
+    }
+
+    private static string SafeLocation(List<Exception> chain)
+    {
+        try
+        {
+            return Location(chain);
+        }
+#pragma warning disable CA1031 // Si no se puede leer la traza, se registra igual el tipo, sin el lugar.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return UnknownLocation;
+        }
     }
 
     private static string Location(List<Exception> chain)
@@ -101,7 +125,11 @@ public sealed class TypeAndLocationUnexpectedExceptionLogger : IUnexpectedExcept
     {
         var space = type.Namespace ?? string.Empty;
 
-        return type.Assembly == typeof(TypeAndLocationUnexpectedExceptionLogger).Assembly
+        var assembly = type.Assembly.GetName().Name ?? string.Empty;
+
+        return assembly == "Kitpymes.Core.Mediator"
+            || assembly == "Kitpymes.Core.Mediator.Abstractions"
+            || assembly == "Kitpymes.Core.Results"
             || space == "System" || space.StartsWith("System.", StringComparison.Ordinal)
             || space == "Microsoft" || space.StartsWith("Microsoft.", StringComparison.Ordinal);
     }
@@ -109,9 +137,10 @@ public sealed class TypeAndLocationUnexpectedExceptionLogger : IUnexpectedExcept
     private static string Name(Type type, string method)
     {
         // Un método async o un iterador vive en una clase "<Método>d__N" que el compilador anida en la suya.
+        // Las lambdas ("<>c", "<<Método>b__0_0>d") se dejan tal cual.
         var end = type.Name.IndexOf('>', StringComparison.Ordinal);
 
-        if (type.DeclaringType is not null && type.Name.StartsWith('<') && end > 1)
+        if (type.DeclaringType is not null && type.Name.StartsWith('<') && !type.Name.StartsWith("<<", StringComparison.Ordinal) && end > 1)
         {
             return type.DeclaringType.FullName + "." + type.Name.Substring(1, end - 1);
         }

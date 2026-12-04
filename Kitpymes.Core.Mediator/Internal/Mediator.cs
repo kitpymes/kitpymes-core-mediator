@@ -37,7 +37,7 @@ internal sealed class Mediator : ISender, IPublisher
         _services = services;
         _log = new UnexpectedLog(
             (ILogger?)services.GetService<ILogger<Mediator>>() ?? NullLogger.Instance,
-            services.GetService<IUnexpectedExceptionLogger>());
+            services);
     }
 
     /// <inheritdoc/>

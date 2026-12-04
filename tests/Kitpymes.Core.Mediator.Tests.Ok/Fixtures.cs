@@ -1,6 +1,7 @@
 // Tipos de prueba con una configuración correcta: los escanea Kitpymes.Core.Mediator.Tests.
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Kitpymes.Core.Mediator.Abstractions;
@@ -25,6 +26,8 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
 
         public DoCommandHandler(Trace trace) => _trace = trace;
 
+        // Sin inlining: los tests comprueban el nombre del método donde se lanza.
+        [MethodImpl(MethodImplOptions.NoInlining)]
         public Task<Result> HandleAsync(DoCommand command, CancellationToken cancellationToken)
         {
             _trace.Steps.Add("handler");
@@ -110,6 +113,7 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
 
         public BSecondHandler(Trace trace) => _trace = trace;
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         public Task<Result> HandleAsync(SomethingHappened notification, CancellationToken cancellationToken)
         {
             _trace.Steps.Add("B");
