@@ -15,7 +15,7 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
     }
 
     /// <summary>Qué hace el manejador de <see cref="DoCommand"/>.</summary>
-    public enum Behavior { Ok, Fail, Throw, ThrowBeforeTask, NullTask, NullResult, Cancel }
+    public enum Behavior { Ok, Fail, Throw, ThrowBeforeTask, NullTask, NullResult, Cancel, ThrowWithData }
 
     public sealed record DoCommand(Behavior Behavior, string Secret = "contraseña-secreta") : ICommand<Result>;
 
@@ -37,6 +37,7 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
                 Behavior.ThrowBeforeTask => throw new InvalidOperationException("antes de la tarea"),
                 Behavior.NullTask => null!,
                 Behavior.NullResult => Task.FromResult<Result>(null!),
+                Behavior.ThrowWithData => ThrowWithDataAsync(command.Secret),
                 _ => CancelAsync(cancellationToken),
             };
         }
@@ -45,6 +46,13 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
         {
             await Task.Yield();
             throw new InvalidOperationException("fallo del manejador");
+        }
+
+        // Como un error de la base de datos: el mensaje, y el de su causa, llevan un dato.
+        private static async Task<Result> ThrowWithDataAsync(string data)
+        {
+            await Task.Yield();
+            throw new InvalidOperationException($"No se pudo guardar {data}.", new FormatException($"Valor repetido: {data}."));
         }
 
         private static async Task<Result> CancelAsync(CancellationToken cancellationToken)
