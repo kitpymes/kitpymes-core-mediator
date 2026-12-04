@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 /// <remarks>
 /// La excepción no se pasa al log: los sinks escriben su mensaje y su traza. El lugar es el primer método que no es de
-/// .NET (<c>System</c>, <c>Microsoft</c>), del mediador ni de Kitpymes.Core.Results, buscando desde la causa más interna
+/// .NET (<c>System</c>, <c>Microsoft</c>), del mediador (con sus abstracciones) ni de Kitpymes.Core.Results, buscando desde la causa más interna
 /// hacia fuera; si no hay ninguno, el primer método de la causa más interna que tiene traza. Las librerías de terceros
 /// cuentan como código propio. De una <see cref="AggregateException"/> sólo se sigue la primera causa.
 /// </remarks>
