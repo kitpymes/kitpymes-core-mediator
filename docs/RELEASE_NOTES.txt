@@ -1,3 +1,8 @@
+# v.1.2.0
+- CAMBIO DE COMPORTAMIENTO: MediatorErrors.Configuration pasa de "Core.MediatorConfiguracion" a "Core.MediatorConfiguration" (todos los códigos de error de las librerías van en inglés). El nombre de la constante no cambia. Quien compara con MediatorErrors.Configuration sólo tiene que recompilar (es const); quien compara o traduce el texto "Core.MediatorConfiguracion" tiene que cambiarlo.
+- MediatorErrors.Unexpected ("Core.Unexpected") no cambia.
+- Kitpymes.Core.Mediator.Abstractions no cambia; sube de versión con el otro paquete.
+
 # v.1.1.0
 - CAMBIO DE COMPORTAMIENTO: lo inesperado que captura el mediador ya no se registra con la excepción entera. Por defecto se registra el tipo de la petición, el tipo de la excepción y de sus causas y el lugar donde se lanzó, sin ningún mensaje: el de una excepción puede llevar datos (con EF Core, el de SQL Server trae el valor repetido de un índice único). La excepción no se pasa al ILogger, porque los sinks escriben su mensaje.
 - Con más de 8 causas se escriben las 4 de fuera, "…" y las 4 de dentro. De una AggregateException sólo se sigue la primera causa.
