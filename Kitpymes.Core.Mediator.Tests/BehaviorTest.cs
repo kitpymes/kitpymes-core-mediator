@@ -55,8 +55,8 @@ namespace Kitpymes.Core.Mediator.Tests
             var command = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.Ok));
             var query = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new GetNumberQuery(1));
 
-            Assert.AreEqual("Tests.Cortado", command.Error!.Code);
-            Assert.AreEqual("Tests.Cortado", query.Error!.Code);
+            Assert.AreEqual("Tests.Stopped", command.Error!.Code);
+            Assert.AreEqual("Tests.Stopped", query.Error!.Code);
             Assert.AreEqual(0, scope.ServiceProvider.GetRequiredService<Trace>().Steps.Count);
         }
 
