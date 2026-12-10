@@ -33,7 +33,7 @@ namespace Kitpymes.Core.Mediator.Tests
 
             var actual = await scope.ServiceProvider.GetRequiredService<IPublisher>().PublishAsync(new SomethingHappened("falla-en-A"));
 
-            Assert.AreEqual("Tests.FallaA", actual.Error!.Code);
+            Assert.AreEqual("Tests.FailsA", actual.Error!.Code);
             CollectionAssert.AreEqual(new[] { "A" }, scope.ServiceProvider.GetRequiredService<Trace>().Steps);
         }
 

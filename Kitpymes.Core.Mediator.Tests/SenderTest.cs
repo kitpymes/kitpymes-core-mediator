@@ -36,7 +36,7 @@ namespace Kitpymes.Core.Mediator.Tests
             var actual = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new DoCommand(Behavior.Fail));
 
             Assert.IsTrue(actual.IsFailure);
-            Assert.AreEqual("Tests.Conflicto", actual.Error!.Code);
+            Assert.AreEqual("Tests.Conflict", actual.Error!.Code);
         }
 
         [TestMethod]
@@ -60,7 +60,7 @@ namespace Kitpymes.Core.Mediator.Tests
             var actual = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(new GetNumberQuery(-1));
 
             Assert.IsTrue(actual.IsFailure);
-            Assert.AreEqual("Tests.Negativo", actual.Error!.Code);
+            Assert.AreEqual("Tests.Negative", actual.Error!.Code);
         }
 
         [TestMethod]
