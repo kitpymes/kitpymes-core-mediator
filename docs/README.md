@@ -53,7 +53,7 @@ public sealed class CreateUserCommandHandler : ICommandHandler<CreateUserCommand
     {
         if (await _users.ExistsAsync(command.Email, cancellationToken))
         {
-            return Error.Conflict("Users.EmailDuplicado", "Ya existe un usuario con ese email.");
+            return Error.Conflict("Users.DuplicateEmail", "Ya existe un usuario con ese email.");
         }
 
         // ...

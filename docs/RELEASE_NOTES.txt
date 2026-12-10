@@ -1,3 +1,19 @@
+# v.2.0.0
+Versión mayor: el código de error de configuración pasa al inglés. No cambia ninguna firma: todo sigue compilando, y por eso hay que leer esta guía (lo que rompe, rompe sin error de compilación). Los dos paquetes (Kitpymes.Core.Mediator y .Abstractions) se suben juntos; Abstractions no cambia.
+
+## Cambio incompatible y cómo migrar desde la 1.1.0
+
+1. MediatorErrors.Configuration pasa de "Core.MediatorConfiguracion" a "Core.MediatorConfiguration" (todos los códigos de error de las librerías van en inglés). El nombre de la constante no cambia. MediatorErrors.Unexpected ("Core.Unexpected") no cambia.
+   Cómo migrar:
+   - Quien compara con MediatorErrors.Configuration tiene que recompilar: es const y el valor queda copiado en el código que la usa. Una librería compilada contra la 1.x que la compare sigue comparando con el texto viejo, sin ningún error, hasta que se recompile.
+   - Quien compara, guarda o traduce el texto "Core.MediatorConfiguracion" (en su código, en el frontend o en ficheros de recursos) tiene que cambiarlo.
+     Antes: if (error.Code == "Core.MediatorConfiguracion") ...
+     Después: if (error.Code == MediatorErrors.Configuration) ...   // "Core.MediatorConfiguration"
+   - Quien traducía este código a inglés en su aplicación ya no lo necesita.
+
+## Interno
+- La validación de paquete compara con la 1.1.0 (antes, con la 1.0.1).
+
 # v.1.1.0
 - CAMBIO DE COMPORTAMIENTO: lo inesperado que captura el mediador ya no se registra con la excepción entera. Por defecto se registra el tipo de la petición, el tipo de la excepción y de sus causas y el lugar donde se lanzó, sin ningún mensaje: el de una excepción puede llevar datos (con EF Core, el de SQL Server trae el valor repetido de un índice único). La excepción no se pasa al ILogger, porque los sinks escriben su mensaje.
 - Con más de 8 causas se escriben las 4 de fuera, "…" y las 4 de dentro. De una AggregateException sólo se sigue la primera causa.

@@ -20,7 +20,7 @@ public static class MediatorErrors
     /// <summary>
     /// El mediador no está bien configurado (lo devuelve <see cref="MediatorVerifier.VerifyAsync"/>).
     /// </summary>
-    public const string Configuration = "Core.MediatorConfiguracion";
+    public const string Configuration = "Core.MediatorConfiguration";
 
     /// <summary>
     /// Obtiene el mensaje que recibe quien llama cuando algo inesperado falla. No lleva detalles internos.

@@ -35,7 +35,7 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
             return command.Behavior switch
             {
                 Behavior.Ok => Task.FromResult(Result.Success()),
-                Behavior.Fail => Task.FromResult(Result.Failure(Error.Conflict("Tests.Conflicto", "Conflicto."))),
+                Behavior.Fail => Task.FromResult(Result.Failure(Error.Conflict("Tests.Conflict", "Conflicto."))),
                 Behavior.Throw => ThrowAsync(),
                 Behavior.ThrowBeforeTask => throw new InvalidOperationException("antes de la tarea"),
                 Behavior.NullTask => null!,
@@ -77,7 +77,7 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
         public Task<Result<int>> HandleAsync(GetNumberQuery query, CancellationToken cancellationToken)
         {
             _trace.Steps.Add("handler");
-            return Task.FromResult(query.Value < 0 ? Result<int>.Failure(Error.Validation("Tests.Negativo", "Negativo.")) : Result.Success(query.Value * 2));
+            return Task.FromResult(query.Value < 0 ? Result<int>.Failure(Error.Validation("Tests.Negative", "Negativo.")) : Result.Success(query.Value * 2));
         }
     }
 
@@ -103,7 +103,7 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
         public Task<Result> HandleAsync(SomethingHappened notification, CancellationToken cancellationToken)
         {
             _trace.Steps.Add("A");
-            return Task.FromResult(notification.Name == "falla-en-A" ? Result.Failure(Error.Conflict("Tests.FallaA", "Falla A.")) : Result.Success());
+            return Task.FromResult(notification.Name == "falla-en-A" ? Result.Failure(Error.Conflict("Tests.FailsA", "Falla A.")) : Result.Success());
         }
     }
 
@@ -234,7 +234,7 @@ namespace Kitpymes.Core.Mediator.Tests.Ok
         where TResult : Result
     {
         public Task<TResult> HandleAsync(TRequest request, NextHandler<TResult> next, CancellationToken cancellationToken)
-            => Task.FromResult(Result.FailureFor<TResult>(Error.Validation("Tests.Cortado", "Cortado por un comportamiento.")));
+            => Task.FromResult(Result.FailureFor<TResult>(Error.Validation("Tests.Stopped", "Cortado por un comportamiento.")));
     }
 
     public sealed class ThrowingBehavior<TRequest, TResult> : IPipelineBehavior<TRequest, TResult>
