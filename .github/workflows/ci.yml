@@ -247,7 +247,10 @@ jobs:
           echo "Detectado, como se esperaba."
 
   # En cada rama, tests de mutación con Stryker.NET: mide si los tests detectan fallos metidos
-  # a propósito. Un mutante que sobrevive es un test que falta. Para la pipeline por debajo del 80 %.
+  # a propósito. Un mutante que sobrevive es un test que falta. La puntuación sale en el resumen.
+  # Umbral (Sebastián, 11/12): el de mutacion-umbral.txt. Empieza en la nota de hoy redondeada hacia
+  # abajo (la del proyecto más bajo) y sólo puede subir. El fichero está fuera de .github para que un
+  # PR que lo sube se fusione solo; la comprobación de que no baja está aquí, y esto sólo lo fusiona Sebastián.
   mutation:
     if: github.ref != 'refs/heads/master'
     runs-on: ubuntu-latest
@@ -255,17 +258,52 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
+      # Las comprobaciones del umbral se prueban antes contra casos malos.
+      - name: Probar las comprobaciones del umbral de mutación
+        run: |
+          bash .github/scripts/test-check-mutacion.sh
+          bash .github/scripts/test-check-umbral-mutacion.sh
+          bash .github/scripts/test-check-proyectos-mutacion.sh
+
+      - name: Umbral de mutación (no baja respecto a master)
+        id: umbral
+        run: |
+          valor=$(bash .github/scripts/check-umbral-mutacion.sh mutacion-umbral.txt origin/master)
+          echo "Umbral de mutación: $valor %"
+          echo "valor=$valor" >> "$GITHUB_OUTPUT"
+
       - name: Instalar Stryker.NET
         run: dotnet tool install -g dotnet-stryker --version 5.1.0
 
-      - name: Mutación de Mediator
-        working-directory: Kitpymes.Core.Mediator.Tests
-        run: dotnet stryker --project Kitpymes.Core.Mediator.csproj --reporter markdown --reporter json --reporter progress --break-at 80 --output ../mutacion/mediator
+      # Se muta cada librería con su proyecto de tests al lado (Kitpymes.X -> Kitpymes.X.Tests). Una librería
+      # sin tests tiene que estar en .github/mutacion-sin-tests.txt, y un proyecto de tests sin su librería falla.
+      - name: Mutación
+        env:
+          UMBRAL: ${{ steps.umbral.outputs.valor }}
+        run: |
+          mkdir -p mutacion
+          proyectos=$(bash .github/scripts/check-proyectos-mutacion.sh .)
+          n=0
+          for src in $proyectos; do
+            (cd "$src.Tests" && dotnet stryker --project "$src.csproj" --reporter markdown --reporter json --reporter progress --break-at "$UMBRAL" --output "../mutacion/$src") || exit 1
+            n=$((n + 1))
+          done
+          echo "$n" > mutacion/proyectos
+
+      # Además de --break-at, el umbral se comprueba sobre los informes: si no hay ningún proyecto
+      # mutado, falta un informe o un informe no cuenta ningún mutante, falla en vez de pasar en verde.
+      - name: Umbral de mutación sobre los informes
+        env:
+          UMBRAL: ${{ steps.umbral.outputs.valor }}
+        run: |
+          mapfile -t informes < <(find mutacion -name mutation-report.json)
+          python3 .github/scripts/check-mutacion.py "$UMBRAL" "$(cat mutacion/proyectos)" "${informes[@]}"
 
       - name: Resumen
         if: always()
