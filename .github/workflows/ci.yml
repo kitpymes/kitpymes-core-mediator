@@ -248,8 +248,8 @@ jobs:
 
   # En cada rama, tests de mutación con Stryker.NET: mide si los tests detectan fallos metidos
   # a propósito. Un mutante que sobrevive es un test que falta. La puntuación sale en el resumen.
-  # Umbral (Sebastián, 11/12): el de mutacion-umbral.txt. Empieza en la nota de hoy redondeada hacia
-  # abajo (la del proyecto más bajo) y sólo puede subir. El fichero está fuera de .github para que un
+  # Umbral (Sebastián, 11/12): el de mutacion-umbral.txt. Empieza en la nota de hoy (la del proyecto más
+  # bajo) menos 2 puntos, redondeada hacia abajo y nunca por debajo de 80, y sólo puede subir. El fichero está fuera de .github para que un
   # PR que lo sube se fusione solo; la comprobación de que no baja está aquí, y esto sólo lo fusiona Sebastián.
   mutation:
     if: github.ref != 'refs/heads/master'
